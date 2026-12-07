@@ -131,6 +131,67 @@ async function pollLive(){
     render();
   }
 }
+// ---- Yayındaki portföyler: KW Yeni Portföy Takipçisi eklentisinin /portfolio verisi ----
+// Arayış istatistiklerinden tamamen bağımsızdır; dönem filtresi uygulanmaz.
+let portfolio=null;
+function cleanRows(rows){
+  return (Array.isArray(rows)?rows:[]).filter(r=>Array.isArray(r)&&typeof r[0]==='string'&&r[0].trim()&&Number.isSafeInteger(r[1])&&r[1]>0)
+    .map(r=>[r[0].trim(),r[1]]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'tr'));
+}
+function readPortfolio(p){
+  const count=x=>Number.isSafeInteger(x)&&x>=0?x:0;
+  if(!p||p.schemaVersion!==1||!Number.isSafeInteger(p.total)||p.total<1)throw Error('Portföy verisinin yapısı tanınmadı');
+  return {scannedAt:p.scannedAt,total:p.total,open:count(p.open),closed:count(p.closed),unknown:count(p.unknown),
+    people:cleanRows(p.people),regions:cleanRows(p.regions),types:cleanRows(p.types)};
+}
+// Yatay bar chart: en büyük değer tam genişlik, diğerleri ona oranla.
+function renderBars(containerId,rows,startRank,max,total){
+  const box=$(containerId);box.replaceChildren();
+  if(!rows.length){
+    if(!startRank){const p=document.createElement('p');p.className='hbar-empty';p.textContent='Kayıt yok';box.append(p)}
+    return;
+  }
+  rows.forEach(([name,count],i)=>{
+    const row=document.createElement('div');row.className='hbar-row';row.setAttribute('role','listitem');
+    row.title=`${name}: ${number(count)} portföy (${percent(count,total)})`;
+    const rank=document.createElement('span');rank.className='hbar-rank';rank.textContent=String(startRank+i+1);
+    const label=document.createElement('span');label.className='hbar-name';label.textContent=name;
+    const value=document.createElement('span');value.className='hbar-value';
+    const strong=document.createElement('strong');strong.textContent=number(count);
+    const pct=document.createElement('span');pct.textContent=percent(count,total);
+    value.append(strong,pct);
+    const track=document.createElement('div');track.className='hbar-track';
+    const fill=document.createElement('span');fill.className='hbar-fill';
+    fill.style.width=max?`${Math.max(1.5,count*100/max)}%`:'0%';
+    track.append(fill);
+    row.append(rank,label,value,track);box.append(row);
+  });
+}
+function renderPortfolio(){
+  const section=$('portfolioSection');
+  if(!portfolio){section.hidden=true;return}
+  section.hidden=false;
+  const p=portfolio;
+  for(const [name,key,unit] of [['portfolioPeople','people','danışman'],['portfolioRegions','regions','bölge'],['portfolioTypes','types','tür']]){
+    const rows=p[key];
+    const max=rows[0]?.[1]||0;
+    renderBars(name+'Bars',rows.slice(0,10),0,max,p.total);
+    renderBars(name+'BarsMore',rows.slice(10),10,max,p.total);
+    $(name+'Remaining').hidden=rows.length<=10;
+    $(name+'Count').textContent=`${rows.length} ${unit}`;
+    $(name+'RemainingCount').textContent=`Kalan ${number(Math.max(0,rows.length-10))} ${unit}`;
+  }
+}
+async function pollPortfolio(){
+  if(!LIVE_ENABLED)return;
+  try{
+    const response=await fetch(API_BASE+'/portfolio?ts='+Date.now(),{cache:'no-store'});
+    if(response.status===404){portfolio=null;renderPortfolio();return} // Henüz hiç gönderilmedi.
+    if(!response.ok)throw Error('API HTTP '+response.status);
+    portfolio=readPortfolio(await response.json());
+    renderPortfolio();
+  }catch(err){console.warn('Portföy istatistikleri okunamadı; son geçerli veriler korunuyor:',err)}
+}
 async function load(){
   try{
     // GitHub depomuzda rapor.json ana klasörde. Eski data/ klasörlü dağıtımlar da desteklenir.
@@ -143,9 +204,9 @@ async function load(){
     applySnapshot(published,activeOrigin);
     const tools=document.querySelector('.tools');
     if(tools)tools.style.display='none'; // Otomatik bağlantı çalışırken manuel JSON arayüzü gizli.
-    await pollLive();
-    setInterval(pollLive,60*1000);
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)void pollLive()});
+    await Promise.all([pollLive(),pollPortfolio()]);
+    setInterval(()=>{void pollLive();void pollPortfolio()},60*1000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden){void pollLive();void pollPortfolio()}});
     return;
   }
   try{

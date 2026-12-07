@@ -88,3 +88,19 @@
   .header-sub{display:none}
   .header-intro h1{font-size:14px}
 }
+/* Yayındaki portföyler bölümü (eklenti /portfolio verisi) */
+.portfolio-section{margin-top:14px}
+/* Portföy bar chart'ları */
+.bar-list{padding:16px 20px 18px;display:flex;flex-direction:column;gap:12px}
+.bar-list-more{padding-top:4px;border-top:1px solid #efeff0}
+.hbar-row{display:grid;grid-template-columns:22px minmax(0,1fr) auto;column-gap:8px;row-gap:5px;align-items:baseline}
+.hbar-rank{font-size:10px;font-weight:800;color:#8a8b8f;font-variant-numeric:tabular-nums}
+.hbar-name{font-size:12px;font-weight:650;color:#242428;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbar-value{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hbar-value strong{font-weight:850;color:#1a1a1c}
+.hbar-value span{color:var(--red);font-size:11px;font-weight:700;margin-left:6px}
+.hbar-track{grid-column:2 / 4;height:9px;background:#f1f1f2;border-radius:5px;overflow:hidden}
+.hbar-fill{display:block;height:100%;background:var(--red);border-radius:5px;transition:width .25s}
+.hbar-row:nth-child(n+4) .hbar-fill{background:#d9505b}
+.bar-list-more .hbar-fill{background:#e58a91!important}
+.hbar-empty{font-size:12px;color:#777;text-align:center;margin:6px 0}
