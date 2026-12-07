@@ -22,7 +22,7 @@ function labelPeriodType(){
   const options=mode==='day'
     ? [...current.days].sort((a,b)=>b.date.localeCompare(a.date)).map(d=>({value:d.date,label:core.trDate(d.date)}))
     : core.periodList(current,mode);
-  for(const o of options)$('periodValue').add(new Option(o.label,o.value));
+  for(const o of options)$('periodValue').add(new Option(String(o.label).replace(/\s*[·•]\s*Pazar\s*$/iu,''),o.value));
   if(options.some(o=>o.value===prev))$('periodValue').value=prev;
 }
 // Görsel katman: yalnızca core.aggregateStats/forPeriod'dan gelen hazır toplamları kullanır.
@@ -105,6 +105,7 @@ function render(){
     renderDonut(name+'Chart',name+'Legend',s[name],suffix.toLocaleUpperCase('tr-TR'));
     populateRemaining(table,s[name],s.total);
     $(badge).textContent=`${s[name].length} ${suffix}`;
+    $(name+'RemainingCount').textContent=`Kalan ${number(Math.max(0,s[name].length-10))} ${suffix}`;
   }
   $('sourceLabel').textContent=activeOrigin==='live'?'Canlı istatistikler':activeOrigin==='live-stale'?'Son alınan canlı veri':activeOrigin==='local'?'Yerel önizleme':activeOrigin==='published'?'GitHub yayın verisi':'Başlangıç raporu';
   const dt=current.generatedAt?new Date(current.generatedAt):null;
