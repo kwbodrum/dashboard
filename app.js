@@ -36,10 +36,17 @@ function svgNode(tag,attrs){
   for(const [key,value] of Object.entries(attrs))el.setAttribute(key,String(value));
   return el;
 }
-function renderDonut(chartId,legendId,rows,label){
+// İsmi olmayan gönderenler sıralamada gösterilmez; adetleri "Diğer"e eklenir.
+const UNNAMED_SENDER=/^(?:Gönderen okunamadı|İsim belirtilmemiş|Telefon\s*•+\s*\d*)$/u;
+function splitUnnamed(rows){
+  const named=[];let unnamed=0;
+  for(const row of rows){if(UNNAMED_SENDER.test(String(row[0]).trim()))unnamed+=row[1];else named.push(row)}
+  return {named,unnamed};
+}
+function renderDonut(chartId,legendId,rows,label,extraOther=0){
   const chart=$(chartId),legend=$(legendId);chart.replaceChildren();legend.replaceChildren();
   const top=rows.slice(0,10);
-  const other=rows.slice(10).reduce((sum,r)=>sum+r[1],0);
+  const other=rows.slice(10).reduce((sum,r)=>sum+r[1],0)+extraOther;
   const groups=top.map(([name,count],i)=>({name,count,color:DONUT_COLORS[i]}));
   if(other>0)groups.push({name:'Diğer',count:other,color:OTHERS_COLOR});
   const total=groups.reduce((sum,r)=>sum+r.count,0);
@@ -102,10 +109,11 @@ function render(){
     $(bar).style.width=s.total?`${Math.min(100,s[key]*100/s.total)}%`:'0%';
   }
   for(const [name,table,badge,suffix] of [['people','peopleRows','peopleCount','kişi'],['regions','regionsRows','regionsCount','bölge'],['budgets','budgetsRows','budgetsCount','bütçe']]){
-    renderDonut(name+'Chart',name+'Legend',s[name],suffix.toLocaleUpperCase('tr-TR'));
-    populateRemaining(table,s[name],s.total);
-    $(badge).textContent=`${s[name].length} ${suffix}`;
-    $(name+'RemainingCount').textContent=`Kalan ${number(Math.max(0,s[name].length-10))} ${suffix}`;
+    const {named:rows,unnamed}=name==='people'?splitUnnamed(s[name]):{named:s[name],unnamed:0};
+    renderDonut(name+'Chart',name+'Legend',rows,suffix.toLocaleUpperCase('tr-TR'),unnamed);
+    populateRemaining(table,rows,s.total);
+    $(badge).textContent=`${rows.length} ${suffix}`;
+    $(name+'RemainingCount').textContent=`Kalan ${number(Math.max(0,rows.length-10))} ${suffix}`;
   }
   $('sourceLabel').textContent=activeOrigin==='live'?'Canlı istatistikler':activeOrigin==='live-stale'?'Son alınan canlı veri':activeOrigin==='local'?'Yerel önizleme':activeOrigin==='published'?'GitHub yayın verisi':'Başlangıç raporu';
   const dt=current.generatedAt?new Date(current.generatedAt):null;
