@@ -180,6 +180,16 @@ function renderPortfolio(){
   if(!portfolio){section.hidden=true;return}
   section.hidden=false;
   const p=portfolio;
+  $('portfolioTotal').textContent=number(p.total);
+  for(const [key,id] of [['open','portfolioOpen'],['closed','portfolioClosed']]){
+    $(id).textContent=number(p[key]);$(id+'Pct').textContent=percent(p[key],p.total);
+    $(id+'Bar').style.width=p.total?`${Math.min(100,p[key]*100/p.total)}%`:'0%';
+  }
+  const scanned=new Date(p.scannedAt);
+  $('portfolioScanned').textContent=Number.isNaN(scanned.valueOf())?'Son tam taramada yayında görünen ilanlar'
+    :`Son tarama: ${scanned.toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}`;
+  $('portfolioAgents').textContent=number(p.people.length);
+  $('portfolioTopAgent').textContent=p.people[0]?`En çok: ${p.people[0][0]} · ${number(p.people[0][1])}`:'—';
   for(const [name,key,unit] of [['portfolioPeople','people','danışman'],['portfolioRegions','regions','bölge'],['portfolioTypes','types','tür']]){
     const rows=p[key];
     const max=rows[0]?.[1]||0;
