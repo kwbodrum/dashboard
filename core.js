@@ -53,10 +53,11 @@ function normStats(w){
     estimated:!!w.estimated,
     people:normalizeEntries(w.people),
     regions:normalizeEntries(w.regions),
-    budgets:normalizeEntries(w.budgets)
+    budgets:normalizeEntries(w.budgets),
+    matchedAgents:normalizeEntries(w.matchedAgents)
   };
 }
-function blank(){return {total:0,positive:0,negative:0,pending:0,people:[],regions:[],budgets:[],estimated:false}}
+function blank(){return {total:0,positive:0,negative:0,pending:0,people:[],regions:[],budgets:[],matchedAgents:[],estimated:false}}
 function normalizeSnapshot(v){
   if(!v||v.schemaVersion!==2||!Array.isArray(v.historicalWeeks)||!Array.isArray(v.days))throw new Error('Yayın dosyasının veri yapısı tanınmadı.');
   return {
@@ -81,7 +82,7 @@ function recordKey(r){
 }
 function aggregateRecords(rows,date){
   let positive=0,negative=0;
-  const people=new Map(),regions=new Map(),budgets=new Map();
+  const people=new Map(),regions=new Map(),budgets=new Map(),matched=new Map();
   for(const r of rows){
     if(r.teslimatDurumu==='gonderildi' && r.eslesmeDurumu==='olumlu')positive++;
     else if(r.teslimatDurumu==='gonderildi' && r.eslesmeDurumu==='olumsuz')negative++;
@@ -89,8 +90,9 @@ function aggregateRecords(rows,date){
     const rs=new Set((Array.isArray(r.bolgeler)?r.bolgeler:[]).map(x=>String(x||'').trim()).filter(Boolean));
     for(const reg of rs.size?rs:['Bölge belirtilmemiş'])add(regions,reg);
     add(budgets,budgetLabel(r.maksimumButce));
+    if(r.teslimatDurumu==='gonderildi'&&r.eslesmeDurumu==='olumlu')for(const ad of Array.isArray(r.gosterilenDanismanlar)?r.gosterilenDanismanlar.slice(0,10):[])add(matched,sanitizeSender(ad));
   }
-  return {date,total:rows.length,positive,negative,pending:rows.length-positive-negative,people:sortEntries(people),regions:sortEntries(regions),budgets:sortEntries(budgets),estimated:false};
+  return {date,total:rows.length,positive,negative,pending:rows.length-positive-negative,people:sortEntries(people),regions:sortEntries(regions),budgets:sortEntries(budgets),matchedAgents:sortEntries(matched),estimated:false};
 }
 function importExtension(snapshot,ext){
   if(!ext||ext.tur!=='KW_BODRUM_DASHBOARD_VERISI'||!Array.isArray(ext.kayitlar)){
@@ -134,11 +136,11 @@ function importExtension(snapshot,ext){
   };
 }
 function aggregateStats(items){
-  const out=blank();const maps={people:new Map(),regions:new Map(),budgets:new Map()};
+  const out=blank();const maps={people:new Map(),regions:new Map(),budgets:new Map(),matchedAgents:new Map()};
   for(const i of items){
     for(const k of ['total','positive','negative','pending'])out[k]+=Number(i[k])||0;
     out.estimated ||= !!i.estimated;
-    for(const k of ['people','regions','budgets'])for(const [name,count] of i[k]||[])add(maps[k],name,Number(count)||0);
+    for(const k of ['people','regions','budgets','matchedAgents'])for(const [name,count] of i[k]||[])add(maps[k],name,Number(count)||0);
   }
   for(const k of Object.keys(maps))out[k]=sortEntries(maps[k]);
   return out;
