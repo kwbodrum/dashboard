@@ -218,106 +218,27 @@ async function pollPortfolio(){
     renderPortfolio();
   }catch(err){console.warn('Portföy istatistikleri okunamadı; son geçerli veriler korunuyor:',err)}
 }
-// ---- KW API (Fizbot) ofis verileri: Worker /office ----
-// Arayış istatistiklerinden bağımsızdır; dönem filtresi uygulanmaz.
+// ---- KW API (Fizbot): yalnızca satılık ilanların fiyat aralığı (Worker /office) ----
 let office=null;
 function fmtDateTime(iso){const d=new Date(iso);return Number.isNaN(d.valueOf())?'—':d.toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}
-function barsWithMore(prefix,rows,unit,total){
-  const max=rows[0]?.[1]||0;
-  renderBars(prefix+'Bars',rows.slice(0,10),0,max,total);
-  if($(prefix+'BarsMore')){
-    renderBars(prefix+'BarsMore',rows.slice(10),10,max,total);
-    $(prefix+'Remaining').hidden=rows.length<=10;
-    $(prefix+'RemainingCount').textContent=`Kalan ${number(Math.max(0,rows.length-10))} ${unit}`;
-  }
-  $(prefix+'Count').textContent=`${rows.length} ${unit}`;
-}
-const TREND_SERIES=[
-  {key:'listingsCreated',label:'Yeni ilan',color:'#c61a26',type:'bar'},
-  {key:'published',label:'Yayına alınan',color:'#171719',type:'line'},
-  {key:'contactRequests',label:'İletişim talebi',color:'#ff9334',type:'line'}
-];
-function renderTrend(trend){
-  const box=$('officeTrend'),legend=$('officeTrendLegend');box.replaceChildren();legend.replaceChildren();
-  for(const s of TREND_SERIES){
-    const item=document.createElement('span');item.className='trend-key';
-    const dot=document.createElement('i');dot.style.background=s.color;if(s.type==='line')dot.className='line';
-    item.append(dot,document.createTextNode(s.label));legend.append(item);
-  }
-  if(!trend.length){const p=document.createElement('p');p.className='hbar-empty';p.textContent='Trend verisi yok';box.append(p);return}
-  const W=1000,H=230,L=34,R=12,T=14,B=30,iw=W-L-R,ih=H-T-B;
-  const max=Math.max(1,...trend.flatMap(d=>TREND_SERIES.map(s=>d[s.key]||0)));
-  const step=Math.max(1,Math.ceil(max/4));const top=step*4;
-  const x=i=>L+iw*(i+.5)/trend.length,y=v=>T+ih-ih*v/top;
-  const svg=svgNode('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Son 30 gün günlük ilan ve iletişim talebi grafiği',class:'trend-svg'});
-  for(let v=0;v<=top;v+=step){
-    svg.append(svgNode('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:v?'#efeff1':'#d9d9dc','stroke-width':1}));
-    const t=svgNode('text',{x:L-8,y:y(v)+4,'text-anchor':'end',class:'trend-axis'});t.textContent=String(v);svg.append(t);
-  }
-  const bw=Math.max(3,iw/trend.length*.55);
-  trend.forEach((d,i)=>{
-    const v=d.listingsCreated||0;
-    const rect=svgNode('rect',{x:x(i)-bw/2,y:y(v),width:bw,height:Math.max(0,T+ih-y(v)),rx:2,fill:'#c61a26',opacity:.85});
-    const title=svgNode('title',{});title.textContent=`${core.trDate(d.date)} · Yeni ilan ${v} · Yayına alınan ${d.published||0} · İletişim talebi ${d.contactRequests||0}`;
-    rect.append(title);svg.append(rect);
-    if(i%5===0||i===trend.length-1){const t=svgNode('text',{x:x(i),y:H-9,'text-anchor':'middle',class:'trend-axis'});t.textContent=core.trDate(d.date).slice(0,5);svg.append(t)}
-  });
-  for(const s of TREND_SERIES.filter(s=>s.type==='line')){
-    const pts=trend.map((d,i)=>`${x(i).toFixed(1)},${y(d[s.key]||0).toFixed(1)}`).join(' ');
-    svg.append(svgNode('polyline',{points:pts,fill:'none',stroke:s.color,'stroke-width':2.2,'stroke-linejoin':'round','stroke-linecap':'round'}));
-    trend.forEach((d,i)=>{const c=svgNode('circle',{cx:x(i),cy:y(d[s.key]||0),r:2.6,fill:s.color});
-      const title=svgNode('title',{});title.textContent=`${core.trDate(d.date)} · ${s.label}: ${d[s.key]||0}`;c.append(title);svg.append(c)});
-  }
-  box.append(svg);
-}
-const HEALTH_TR={Healthy:'Sağlıklı',Failed:'Hata veriyor',Disabled:'Kapalı',Degraded:'Kısmen sorunlu'};
-function renderIntegrations(rows){
-  const box=$('officeIntegrations');box.replaceChildren();
-  for(const r of rows){
-    const card=document.createElement('article');card.className='integration-card '+(r.health==='Failed'?'is-failed':r.enabled?'is-ok':'is-off');
-    const h=document.createElement('strong');h.textContent=r.name;
-    const st=document.createElement('span');st.className='integration-status';st.textContent=HEALTH_TR[r.health]||r.health||(r.enabled?'Açık':'Kapalı');
-    const p=document.createElement('p');
-    const parts=[];
-    if(Number.isFinite(r.synced))parts.push(`${number(r.synced)} ilan gönderildi`);
-    if(r.failed)parts.push(`${number(r.failed)} hatalı`);
-    if(r.deactivated)parts.push(`${number(r.deactivated)} pasif`);
-    if(r.lastErrorCode)parts.push(`son hata: ${r.lastErrorCode}${r.lastFailureAt?' ('+fmtDateTime(r.lastFailureAt)+')':''}`);
-    p.textContent=parts.join(' · ')||'Ayrıntı yok';
-    card.append(h,st,p);box.append(card);
-  }
-  box.hidden=!rows.length;
-}
 function renderOffice(){
   const section=$('officeSection');
   if(!office){section.hidden=true;return}
   section.hidden=false;
-  const o=office,t=o.totals||{};
-  const allCount=(o.status||[]).reduce((n,r)=>n+r[1],0)||t.listings||0;
-  $('officeLive').textContent=number(t.livePublic||0);
-  $('officeLiveDesc').textContent=`${number(t.agentsWithLive||0)} danışmanın yayında ilanı var · toplam ${number(t.listings||0)} kayıtlı ilan`;
-  $('officeClosed').textContent=number(t.liveClosed||0);
-  $('officeClosedDesc').textContent=`${percent(t.liveClosed||0,allCount)} tüm ilanların`;
-  $('officeWaiting').textContent=number((t.pending||0)+(t.passive||0));
-  $('officeWaitingDesc').textContent=`${number(t.pending||0)} onay bekliyor · ${number(t.passive||0)} pasif`;
-  $('officeContacts').textContent=t.contactRequests30d==null?'—':number(t.contactRequests30d);
-  $('officeContactsDesc').textContent=t.listingsCreated30d==null?'—':`${number(t.listingsCreated30d)} yeni ilan · ${number(t.activeUsers30d||0)} aktif kullanıcı`;
-  $('officeUpdated').textContent=`KW API · ${fmtDateTime(o.generatedAt)}${o.stale?' (son alınan veri)':''}`;
-  renderTrend(o.trend||[]);
-  const agentRows=(o.agents||[]).filter(a=>a.live>0).map(a=>[a.name,a.live]);
-  barsWithMore('officeAgents',agentRows,'danışman',t.livePublic||0);
-  // Danışman çubuklarının üzerine gelince diğer durumlar da görünsün.
-  const byName=new Map((o.agents||[]).map(a=>[a.name,a]));
-  for(const row of document.querySelectorAll('#officeAgentsBars .hbar-row,#officeAgentsBarsMore .hbar-row')){
-    const a=byName.get(row.querySelector('.hbar-name')?.textContent);
-    if(a)row.title=`${a.name}\nYayında: ${a.live} · Kapalı portföy: ${a.closed} · Onay bekliyor: ${a.pending} · Pasif: ${a.passive} · Taslak: ${a.draft} · Reddedildi: ${a.rejected} · Satıldı/kiralandı: ${a.soldRented}`;
-  }
-  barsWithMore('officeStatus',o.status||[],'durum',allCount);
-  barsWithMore('officeRegions',o.liveByRegion||[],'bölge',t.livePublic||0);
-  barsWithMore('officeCategories',o.liveByCategory||[],'tür',t.livePublic||0);
-  const bandTotal=(o.salePriceBands||[]).reduce((n,r)=>n+r[1],0);
-  barsWithMore('officeBands',o.salePriceBands||[],'aralık',bandTotal);
-  renderIntegrations(o.integrations||[]);
+  const rows=office.salePriceBands||[];
+  const total=rows.reduce((n,r)=>n+r[1],0);
+  renderBars('officeBandsBars',rows,0,Math.max(0,...rows.map(r=>r[1])),total);
+  $('officeBandsCount').textContent=`${number(total)} satılık ilan`;
+  // Fiyat aralığına girmeyen yayındaki ilanlar (kiralık vb.) ayrıca yazılır; toplam görünür kalsın.
+  const other=(office.liveByDeal||[]).filter(r=>r[0]!=='Satılık');
+  const note=$('officeBandsNote');
+  const parts=[];
+  if(other.length)parts.push(`Aralığa dahil değil: ${other.map(r=>`${number(r[1])} ${r[0].toLocaleLowerCase('tr-TR')}`).join(', ')} ilan.`);
+  const t=office.totals||{};
+  if(Number.isFinite(t.live))parts.push(`Yayında toplam ${number(t.live)} ilan (${number(t.livePublic||0)} açık, ${number(t.liveClosed||0)} kapalı portföy).`);
+  note.textContent=parts.join(' ');
+  note.hidden=!parts.length;
+  $('officeUpdated').textContent=`KW API · ${fmtDateTime(office.generatedAt)}${office.stale?' (son alınan veri)':''}`;
 }
 async function pollOffice(){
   if(!LIVE_ENABLED)return;
